@@ -1,0 +1,16 @@
+/tasks/
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# Local secrets and deployment configuration.
+.env
+.env.*
+!.env.example
+/server/config/*.yml
+/server/config/*.yaml
+
+# Downloaded model binaries are verified and installed separately.
+/server/models/*.onnx
+
+AGENTS.md

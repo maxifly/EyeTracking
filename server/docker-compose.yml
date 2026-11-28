@@ -1,0 +1,17 @@
+services:
+  eyetracking_server:
+    build:
+      context: .
+      args:
+        GO_VERSION: "1.21.3"
+    container_name: eyetracking_server
+    ports:
+      - "8100:8100"
+    volumes:
+      - ${EYETRACKING_CONFIG_FILE:-./examples/options.yml}:/data/options.yml:ro
+      - ./models:/models:ro
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      TZ: Europe/Moscow
+      EYETRACKING_CONFIG: /data/options.yml

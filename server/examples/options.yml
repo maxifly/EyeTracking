@@ -1,0 +1,28 @@
+log:
+  level: INFO
+
+server:
+  port: 8100
+  read_timeout_seconds: 5
+  write_timeout_seconds: 5
+  idle_timeout_seconds: 30
+  shutdown_timeout_seconds: 30
+
+detection:
+  model_path: /models/face_detection_yunet_2023mar.onnx
+  confidence_threshold: 0.75
+  maximum_jpeg_bytes: 262144
+  maximum_image_width: 640
+  maximum_image_height: 480
+  processing_timeout_millis: 2000
+  opencv_threads: 1
+
+# Local development explicitly disables API-key verification.
+# Do not place real API keys in this tracked example. Use a local ignored file
+# under server/config and set EYETRACKING_CONFIG_FILE for Docker Compose.
+auth:
+  enabled: false
+  api_keys: []
+
+ui:
+  center_square_ratio: 0.25
