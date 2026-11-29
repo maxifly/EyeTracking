@@ -15,6 +15,9 @@ func (options Options) Validate() error {
 	if options.Server.IdleTimeoutSeconds < 1 || options.Server.ShutdownTimeoutSeconds < 1 {
 		return fmt.Errorf("server idle and shutdown timeouts must be positive")
 	}
+	if strings.TrimSpace(options.Detection.ModelPath) == "" {
+		return fmt.Errorf("detection.model_path must not be empty")
+	}
 	if options.Detection.ConfidenceThreshold <= 0 || options.Detection.ConfidenceThreshold > 1 {
 		return fmt.Errorf("detection.confidence_threshold must be in range (0, 1]")
 	}

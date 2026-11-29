@@ -24,6 +24,10 @@ The planned face-detection endpoint is `POST /api/v1/detect`.
 
 The YuNet model is not downloaded automatically. See `models/README.md` for the expected filename, source, and SHA-256 checksum.
 
+The example configuration uses `/models/face_detection_yunet_2023mar.onnx`, which is the path inside the planned container. For a local IDE run, copy the example to an ignored local configuration file and set `detection.model_path` to the absolute path of the model under `server/models`.
+
+The application now loads the detector during startup. Until the model and compatible OpenCV 4.13.0 libraries are present, startup is expected to fail with a detector initialization error.
+
 ## Validation policy
 
 Builds, tests, local server runs, container runs, and Raspberry Pi checks are performed only after an explicit user request.

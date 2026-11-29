@@ -2,10 +2,14 @@ package appeyetracking
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"image"
 	"log/slog"
 
 	"eyetracking/internal/pkg/config"
+	"eyetracking/internal/pkg/detector/yunet"
+	"eyetracking/internal/pkg/facetracker"
 	"eyetracking/internal/pkg/metrics"
 	"eyetracking/internal/pkg/mylogger"
 	"eyetracking/internal/pkg/rest"
@@ -13,8 +17,9 @@ import (
 
 // App owns the server components and their lifecycle.
 type App struct {
-	logger *slog.Logger
-	rest   *rest.Rest
+	logger      *slog.Logger
+	faceTracker *facetracker.Tracker
+	rest        *rest.Rest
 }
 
 func New(options config.Options) (*App, error) {
@@ -23,12 +28,29 @@ func New(options config.Options) (*App, error) {
 		return nil, fmt.Errorf("create logger: %w", err)
 	}
 
+	faceDetector, err := yunet.New(yunet.Options{
+		ModelPath:           options.Detection.ModelPath,
+		ConfidenceThreshold: options.Detection.ConfidenceThreshold,
+		OpenCVThreads:       options.Detection.OpenCVThreads,
+		InitialInputSize:    image.Pt(320, 240),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create YuNet detector: %w", err)
+	}
+
+	faceTracker, err := facetracker.New(faceDetector)
+	if err != nil {
+		_ = faceDetector.Close()
+		return nil, fmt.Errorf("create face tracker: %w", err)
+	}
+
 	appMetrics := metrics.New()
 	restServer := rest.New(options.Server, logger, appMetrics)
 
 	return &App{
-		logger: logger,
-		rest:   restServer,
+		logger:      logger,
+		faceTracker: faceTracker,
+		rest:        restServer,
 	}, nil
 }
 
@@ -39,7 +61,10 @@ func (app *App) Start() error {
 
 func (app *App) Shutdown(ctx context.Context) error {
 	app.logger.Info("stopping EyeTracking server")
-	return app.rest.Shutdown(ctx)
+	return errors.Join(
+		app.rest.Shutdown(ctx),
+		app.faceTracker.Close(),
+	)
 }
 
 func (app *App) Logger() *slog.Logger {

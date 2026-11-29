@@ -13,4 +13,7 @@
 # Downloaded model binaries are verified and installed separately.
 /server/models/*.onnx
 
+# Local native OpenCV sources, build tree, and installation prefix.
+/server/.native/
+
 AGENTS.md
