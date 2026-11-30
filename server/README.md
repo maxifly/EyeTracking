@@ -4,7 +4,7 @@ Minimal Go server for face detection on Raspberry Pi 4. The project follows the 
 
 ## Current state
 
-The initial skeleton includes configuration loading, logging, in-memory metrics, an HTTP health endpoint, and graceful shutdown. Face detection, the detection REST endpoint, and the web interface are implemented in later plan subtasks.
+The server includes configuration loading, logging, in-memory metrics, an HTTP health endpoint, graceful shutdown, and a YuNet detector behind an internal interface. The detection REST endpoint and the web interface are implemented in later plan subtasks.
 
 ## Configuration
 
@@ -27,6 +27,22 @@ The YuNet model is not downloaded automatically. See `models/README.md` for the 
 The example configuration uses `/models/face_detection_yunet_2023mar.onnx`, which is the path inside the planned container. For a local IDE run, copy the example to an ignored local configuration file and set `detection.model_path` to the absolute path of the model under `server/models`.
 
 The application now loads the detector during startup. Until the model and compatible OpenCV 4.13.0 libraries are present, startup is expected to fail with a detector initialization error.
+
+## Local OpenCV and GoLand
+
+The local OpenCV 4.13.0 build is installed under `server/.native/install/opencv-4.13.0`. The whole `server/.native` directory is ignored by Git.
+
+Configure the GoLand run configuration with:
+
+- working directory: `/home/maxim/Work/EyeTracking/server`;
+- environment variable `EYETRACKING_CONFIG=/home/maxim/Work/EyeTracking/server/config/options.yml`;
+- environment variable `PKG_CONFIG_PATH=/home/maxim/Work/EyeTracking/server/.native/install/opencv-4.13.0/lib/pkgconfig`;
+- environment variable `LD_LIBRARY_PATH=/home/maxim/Work/EyeTracking/server/.native/install/opencv-4.13.0/lib`;
+- in `Run | Edit Configurations`, set **Go tool arguments** to
+  `-tags=gocv_specific_modules,gocv_objdetect` (do not put these tags in
+  **Program arguments**).
+
+The ignored local configuration already points to the downloaded model under `server/models`. Do not commit local configuration or model files.
 
 ## Validation policy
 
