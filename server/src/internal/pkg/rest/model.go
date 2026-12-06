@@ -1,6 +1,8 @@
 package rest
 
 import (
+	"time"
+
 	"eyetracking/internal/pkg/detector"
 	"eyetracking/internal/pkg/facetracker"
 	"eyetracking/internal/pkg/metrics"
@@ -59,6 +61,13 @@ type DetectResponse struct {
 	Center       *Point     `json:"center"`
 	Target       *Target    `json:"target"`
 	ProcessingMS int64      `json:"processing_ms"`
+}
+
+type LatestFrameResponse struct {
+	Sequence   uint64         `json:"sequence"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+	JPEGBase64 string         `json:"jpeg_base64"`
+	Detection  DetectResponse `json:"detection"`
 }
 
 func detectResponse(result facetracker.Result, returnToCenter bool, processingMS int64) DetectResponse {

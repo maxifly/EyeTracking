@@ -19,6 +19,7 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY --from=builder /app/eyetracking ./eyetracking
+COPY src/internal/pkg/rest/ui ./src/internal/pkg/rest/ui
 COPY examples/options.yml /data/options.yml
 
 ENV EYETRACKING_CONFIG=/data/options.yml

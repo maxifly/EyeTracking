@@ -1,0 +1,32 @@
+{{define "content"}}
+<div class="row justify-content-center">
+    <div class="col-12 col-xl-9">
+        <header class="mb-4">
+            <h1 class="h3 mb-1">EyeTracking</h1>
+            <p class="text-secondary mb-0">Последний обработанный кадр ESP32-CAM и результат обнаружения лица</p>
+        </header>
+
+        <section class="card shadow-sm mb-3" aria-label="Настройки просмотра">
+            <div class="card-body">
+                <label for="api-key" class="form-label">API-ключ для просмотра</label>
+                <input id="api-key" type="password" class="form-control" autocomplete="off" placeholder="Не нужен, если авторизация отключена">
+                <div class="form-text">Ключ остаётся только в этой вкладке и не сохраняется браузером.</div>
+            </div>
+        </section>
+
+        <section class="card shadow-sm" aria-label="Кадр камеры">
+            <div class="card-body">
+                <p id="status" class="status mb-3" role="status" aria-live="polite">Ожидаем первый кадр от контроллера…</p>
+                <div id="frame-placeholder" class="frame-placeholder">Кадр ещё не получен</div>
+                <canvas id="frame-canvas" class="frame-canvas d-none" data-center-square-ratio="{{.CenterSquareRatio}}" aria-label="Кадр камеры с рамкой обнаруженного лица"></canvas>
+                <div id="details" class="details mt-3 d-none">
+                    <span id="face-status"></span>
+                    <span id="confidence"></span>
+                    <span id="processing-time"></span>
+                    <span id="frame-age"></span>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+{{end}}

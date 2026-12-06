@@ -4,7 +4,7 @@ Minimal Go server for face detection on Raspberry Pi 4. The project follows the 
 
 ## Current state
 
-The server includes configuration loading, logging, in-memory metrics, an HTTP health endpoint, graceful shutdown, and a YuNet detector behind an internal interface. The detection REST endpoint is implemented; the web interface is a later plan subtask.
+The server includes configuration loading, logging, in-memory metrics, an HTTP health endpoint, graceful shutdown, and a YuNet detector behind an internal interface. The detection REST endpoint and a minimal latest-frame viewer are implemented. Integration with the ESP32-CAM firmware is the next step.
 
 ## Configuration
 
@@ -18,6 +18,8 @@ Do not add real API keys to the tracked example. Store a local configuration und
 
 - `GET /healthz` returns process health and basic counters.
 - `POST /api/v1/detect` accepts a raw JPEG (`Content-Type: image/jpeg`) and returns a JSON result with `detected`, `confidence`, `image`, `face`, `landmarks`, `center`, `target`, and `processing_ms`. When authorization is enabled, send the configured key as `X-API-Key`.
+- `GET /api/v1/latest` returns the last successfully processed device frame and its matching detection result as JSON (`sequence`, `updated_at`, `jpeg_base64`, `detection`). It returns 404 until a device frame arrives and requires `X-API-Key` when authorization is enabled.
+- `GET /` opens the latest-frame viewer. It polls once per second and draws the JPEG and model overlay together on Canvas. The API key entered on the page stays in the current tab; it is not saved in browser storage.
 
 For example, with the local configuration where authorization is disabled:
 
@@ -25,7 +27,16 @@ For example, with the local configuration where authorization is disabled:
 curl -H 'Content-Type: image/jpeg' --data-binary @photo.jpg http://127.0.0.1:8100/api/v1/detect
 ```
 
-The `detection.return_to_center_when_no_face` option defaults to `true`. If no face is found, the response has `detected: false`, `face: null`, `landmarks: null`, and center coordinates. Set the option to `false` to return `center: null` and `target: null` instead; the controller can then keep its current position. Only the largest face is selected.
+To publish a frame to the viewer during manual testing, add `X-Frame-Source: esp32-cam` to the POST request. The firmware will use the same header when it is implemented. Ordinary POST requests still get the detection response but do not replace the device frame shown on the page. The source header is not authentication.
+
+```sh
+curl -H 'Content-Type: image/jpeg' -H 'X-Frame-Source: esp32-cam' \
+  --data-binary @photo.jpg http://127.0.0.1:8100/api/v1/detect
+```
+
+The `detection.return_to_center_when_no_face` option defaults to `true`. If no face is found, the response has `detected: false`, `face: null`, `landmarks: null`, and center coordinates. Set the option to `false` to return `center: null` and `target: null` instead; the controller can then keep its current position. Only the largest face is selected. The viewer always draws the configured central square when no face is found.
+
+Only the most recent successfully processed device JPEG and its matching result are kept in RAM. No frame history or disk recording is used. The viewer shows when the latest frame was received so a stopped controller is visible.
 
 The endpoint accepts JPEGs up to `detection.maximum_jpeg_bytes` and `detection.maximum_image_width` × `detection.maximum_image_height`. Invalid images get a 4xx JSON error. While one frame is being processed, another request gets HTTP 503 rather than waiting in a queue. The processing timeout prevents an expired result from being returned, but OpenCV's native call cannot be interrupted mid-inference.
 
@@ -41,7 +52,7 @@ The application now loads the detector during startup. Until the model and compa
 
 The local OpenCV 4.13.0 build is installed under `server/.native/install/opencv-4.13.0`. The whole `server/.native` directory is ignored by Git.
 
-Configure the GoLand run configuration with:
+Configure the GoLand run configuration with (the working directory also resolves `src/internal/pkg/rest/ui`):
 
 - working directory: `/home/maxim/Work/EyeTracking/server`;
 - environment variable `EYETRACKING_CONFIG=/home/maxim/Work/EyeTracking/server/config/options.yml`;

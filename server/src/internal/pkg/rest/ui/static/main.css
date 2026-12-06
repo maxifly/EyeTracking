@@ -1,0 +1,75 @@
+body {
+    background: #f5f7fa;
+    color: #17212b;
+    font-family: system-ui, sans-serif;
+    margin: 0;
+}
+
+.d-none {
+    display: none !important;
+}
+
+.container {
+    width: min(100% - 2rem, 960px);
+    margin-inline: auto;
+}
+
+.card {
+    background: white;
+    border: 1px solid #dce3ea;
+    border-radius: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.card-body {
+    padding: 1rem;
+}
+
+.form-control {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #aebac7;
+    border-radius: 0.35rem;
+}
+
+.form-label {
+    display: block;
+    margin-bottom: 0.4rem;
+}
+
+.form-text,
+.text-secondary {
+    color: #5b6978;
+}
+
+.status {
+    min-height: 1.5rem;
+}
+
+.frame-placeholder {
+    display: grid;
+    place-items: center;
+    min-height: 240px;
+    border: 1px dashed #9aa8b8;
+    border-radius: 0.5rem;
+    color: #5b6978;
+    background: #e9eef3;
+}
+
+.frame-canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    background: #111;
+}
+
+.details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    color: #485564;
+    font-size: 0.9rem;
+}
