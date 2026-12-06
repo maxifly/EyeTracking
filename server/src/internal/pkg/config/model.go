@@ -21,13 +21,14 @@ type ServerOptions struct {
 }
 
 type DetectionOptions struct {
-	ModelPath               string  `yaml:"model_path"`
-	ConfidenceThreshold     float32 `yaml:"confidence_threshold"`
-	MaximumJPEGBytes        int64   `yaml:"maximum_jpeg_bytes"`
-	MaximumImageWidth       int     `yaml:"maximum_image_width"`
-	MaximumImageHeight      int     `yaml:"maximum_image_height"`
-	ProcessingTimeoutMillis int     `yaml:"processing_timeout_millis"`
-	OpenCVThreads           int     `yaml:"opencv_threads"`
+	ModelPath                string  `yaml:"model_path"`
+	ConfidenceThreshold      float32 `yaml:"confidence_threshold"`
+	MaximumJPEGBytes         int64   `yaml:"maximum_jpeg_bytes"`
+	MaximumImageWidth        int     `yaml:"maximum_image_width"`
+	MaximumImageHeight       int     `yaml:"maximum_image_height"`
+	ProcessingTimeoutMillis  int     `yaml:"processing_timeout_millis"`
+	OpenCVThreads            int     `yaml:"opencv_threads"`
+	ReturnToCenterWhenNoFace bool    `yaml:"return_to_center_when_no_face"`
 }
 
 type AuthOptions struct {

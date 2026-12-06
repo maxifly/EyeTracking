@@ -16,6 +16,7 @@ detection:
   maximum_image_height: 480
   processing_timeout_millis: 2000
   opencv_threads: 1
+  return_to_center_when_no_face: true
 
 # Local development explicitly disables API-key verification.
 # Do not place real API keys in this tracked example. Use a local ignored file

@@ -4,21 +4,30 @@ Minimal Go server for face detection on Raspberry Pi 4. The project follows the 
 
 ## Current state
 
-The server includes configuration loading, logging, in-memory metrics, an HTTP health endpoint, graceful shutdown, and a YuNet detector behind an internal interface. The detection REST endpoint and the web interface are implemented in later plan subtasks.
+The server includes configuration loading, logging, in-memory metrics, an HTTP health endpoint, graceful shutdown, and a YuNet detector behind an internal interface. The detection REST endpoint is implemented; the web interface is a later plan subtask.
 
 ## Configuration
 
 The server reads YAML configuration from `/data/options.yml`. Override the path with `EYETRACKING_CONFIG`.
 
-An example is provided in `examples/options.yml`. Authorization is explicitly disabled in that local-development example. Production configuration must enable authorization and provide at least one API key.
+An example is provided in `examples/options.yml`. The `auth.enabled` setting is required: authorization is explicitly disabled in that local-development example. Production configuration must enable authorization and provide at least one API key.
 
 Do not add real API keys to the tracked example. Store a local configuration under `server/config` (ignored by Git) and point Compose to it with `EYETRACKING_CONFIG_FILE`. Local `.env` files and downloaded `.onnx` models are ignored as well.
 
 ## Endpoints
 
 - `GET /healthz` returns process health and basic counters.
+- `POST /api/v1/detect` accepts a raw JPEG (`Content-Type: image/jpeg`) and returns a JSON result with `detected`, `confidence`, `image`, `face`, `landmarks`, `center`, `target`, and `processing_ms`. When authorization is enabled, send the configured key as `X-API-Key`.
 
-The planned face-detection endpoint is `POST /api/v1/detect`.
+For example, with the local configuration where authorization is disabled:
+
+```sh
+curl -H 'Content-Type: image/jpeg' --data-binary @photo.jpg http://127.0.0.1:8100/api/v1/detect
+```
+
+The `detection.return_to_center_when_no_face` option defaults to `true`. If no face is found, the response has `detected: false`, `face: null`, `landmarks: null`, and center coordinates. Set the option to `false` to return `center: null` and `target: null` instead; the controller can then keep its current position. Only the largest face is selected.
+
+The endpoint accepts JPEGs up to `detection.maximum_jpeg_bytes` and `detection.maximum_image_width` × `detection.maximum_image_height`. Invalid images get a 4xx JSON error. While one frame is being processed, another request gets HTTP 503 rather than waiting in a queue. The processing timeout prevents an expired result from being returned, but OpenCV's native call cannot be interrupted mid-inference.
 
 ## Model
 

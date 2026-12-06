@@ -45,7 +45,7 @@ func New(options config.Options) (*App, error) {
 	}
 
 	appMetrics := metrics.New()
-	restServer := rest.New(options.Server, logger, appMetrics)
+	restServer := rest.New(options, faceTracker, logger, appMetrics)
 
 	return &App{
 		logger:      logger,
