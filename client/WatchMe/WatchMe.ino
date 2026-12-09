@@ -32,6 +32,9 @@
 constexpr uint32_t kFrameIntervalMs = 200; // At most five requests per second.
 constexpr uint32_t kWifiRetryMs = 5000;
 constexpr uint16_t kHttpTimeoutMs = 7000;
+// Servo travel relative to the original mapping: 0 = center, 100 = original range.
+constexpr int kPanTravelPercent = 50;
+constexpr int kTiltTravelPercent = 50;
 
 bool cameraReady = false;
 uint32_t lastWifiAttemptMs = 0;
@@ -88,6 +91,7 @@ bool initCamera()
   if (sensor == nullptr) return false;
   sensor->set_framesize(sensor, FRAMESIZE_QVGA);
   sensor->set_hmirror(sensor, 1);
+  sensor->set_ae_level(sensor, 2);
   return true;
 }
 
@@ -122,13 +126,14 @@ bool readTarget(Stream &response, int frameWidth, int frameHeight, ServoTarget &
     halfHeight = faceHeight / 2;
   }
 
-  // Keep the original face-size-aware mapping, including inverted tilt.
-  // A no-face center uses the full frame and maps to the neutral 90 degrees.
+  // Keep the original face-size-aware mapping and inverted tilt, but reduce
+  // the deviation from 90 degrees independently for each servo.
+  // A no-face center uses the full frame and stays at the neutral 90 degrees.
   if (width - halfWidth <= halfWidth || height - halfHeight <= halfHeight) return false;
   const long pan = map(x, halfWidth, width - halfWidth, 0, 180);
   const long tilt = map(y, halfHeight, height - halfHeight, 180, 0);
-  target.pan = constrain(pan, 0L, 180L);
-  target.tilt = constrain(tilt, 0L, 180L);
+  target.pan = constrain(90L + (pan - 90L) * kPanTravelPercent / 100L, 0L, 180L);
+  target.tilt = constrain(90L + (tilt - 90L) * kTiltTravelPercent / 100L, 0L, 180L);
   return true;
 }
 
