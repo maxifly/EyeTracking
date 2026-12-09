@@ -1,7 +1,10 @@
+#include <Arduino.h>
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClient.h>
+#include <WebServer.h>
+#include <stdio.h>
 #include "esp_camera.h"
 #include "soc/rtc_cntl_reg.h"
 #include "soc/soc.h"
@@ -37,7 +40,78 @@ constexpr int kPanTravelPercent = 50;
 constexpr int kTiltTravelPercent = 50;
 
 bool cameraReady = false;
+bool cameraSettingsServerStarted = false;
 uint32_t lastWifiAttemptMs = 0;
+WebServer cameraSettingsServer(80);
+
+const char kCameraSettingsPage[] PROGMEM = R"HTML(
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Настройки камеры ESP32-CAM</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+    label { display: grid; grid-template-columns: 1fr 2rem; gap: .5rem; margin: 1.5rem 0; }
+    input { grid-column: 1 / 3; width: 100%; }
+    output { text-align: right; }
+  </style>
+</head>
+<body>
+  <h1>Настройки камеры</h1>
+  <p>Изменения действуют до перезагрузки контроллера. Изображение остаётся на странице сервера.</p>
+  <label>Яркость <output id="brightness-value">—</output>
+    <input type="range" name="brightness" min="-2" max="2" step="1">
+  </label>
+  <label>Контрастность <output id="contrast-value">—</output>
+    <input type="range" name="contrast" min="-2" max="2" step="1">
+  </label>
+  <label>Насыщенность <output id="saturation-value">—</output>
+    <input type="range" name="saturation" min="-2" max="2" step="1">
+  </label>
+  <label>Автоэкспозиция (ae_level) <output id="ae_level-value">—</output>
+    <input type="range" name="ae_level" min="-2" max="2" step="1">
+  </label>
+  <p id="status">Чтение настроек…</p>
+  <script>
+    const status = document.getElementById('status');
+    const sliders = document.querySelectorAll('input[type="range"]');
+    function showValue(slider) {
+      document.getElementById(slider.name + '-value').textContent = slider.value;
+    }
+    async function loadSettings() {
+      const response = await fetch('/status', {cache: 'no-store'});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const settings = await response.json();
+      for (const slider of sliders) {
+        slider.value = settings[slider.name];
+        showValue(slider);
+      }
+    }
+    for (const slider of sliders) {
+      slider.addEventListener('input', () => showValue(slider));
+      slider.addEventListener('change', async () => {
+        status.textContent = 'Применение…';
+        try {
+          const response = await fetch('/settings', {
+            method: 'POST',
+            body: new URLSearchParams({name: slider.name, value: slider.value})
+          });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          await loadSettings();
+          status.textContent = 'Настройка применена';
+        } catch (error) {
+          status.textContent = 'Не удалось применить: ' + error.message;
+        }
+      });
+    }
+    loadSettings().then(() => { status.textContent = 'Готово'; })
+      .catch(error => { status.textContent = 'Не удалось прочитать настройки: ' + error.message; });
+  </script>
+</body>
+</html>
+)HTML";
 
 struct ServoTarget {
   int pan;
@@ -93,6 +167,67 @@ bool initCamera()
   sensor->set_hmirror(sensor, 1);
   sensor->set_ae_level(sensor, 2);
   return true;
+}
+
+void serveCameraSettingsPage()
+{
+  cameraSettingsServer.sendHeader("Cache-Control", "no-store");
+  cameraSettingsServer.send_P(200, "text/html; charset=utf-8", kCameraSettingsPage);
+}
+
+void serveCameraSettingsStatus()
+{
+  sensor_t *sensor = esp_camera_sensor_get();
+  if (sensor == nullptr) {
+    cameraSettingsServer.send(503, "text/plain", "Camera unavailable");
+    return;
+  }
+
+  char response[128];
+  snprintf(response, sizeof(response),
+           "{\"brightness\":%d,\"contrast\":%d,\"saturation\":%d,\"ae_level\":%d}",
+           sensor->status.brightness, sensor->status.contrast,
+           sensor->status.saturation, sensor->status.ae_level);
+  cameraSettingsServer.sendHeader("Cache-Control", "no-store");
+  cameraSettingsServer.send(200, "application/json", response);
+}
+
+void applyCameraSetting()
+{
+  if (!cameraSettingsServer.hasArg("name") || !cameraSettingsServer.hasArg("value")) {
+    cameraSettingsServer.send(400, "text/plain", "Missing setting name or value");
+    return;
+  }
+
+  const String name = cameraSettingsServer.arg("name");
+  const String requested = cameraSettingsServer.arg("value");
+  const int value = requested.toInt();
+  if (value < -2 || value > 2 || String(value) != requested) {
+    cameraSettingsServer.send(400, "text/plain", "Value must be an integer from -2 to 2");
+    return;
+  }
+
+  sensor_t *sensor = esp_camera_sensor_get();
+  if (sensor == nullptr) {
+    cameraSettingsServer.send(503, "text/plain", "Camera unavailable");
+    return;
+  }
+
+  int result = -1;
+  if (name == "brightness") result = sensor->set_brightness(sensor, value);
+  else if (name == "contrast") result = sensor->set_contrast(sensor, value);
+  else if (name == "saturation") result = sensor->set_saturation(sensor, value);
+  else if (name == "ae_level") result = sensor->set_ae_level(sensor, value);
+  else {
+    cameraSettingsServer.send(400, "text/plain", "Unknown setting");
+    return;
+  }
+
+  if (result != 0) {
+    cameraSettingsServer.send(500, "text/plain", "Camera rejected setting");
+    return;
+  }
+  cameraSettingsServer.send(200, "text/plain", "OK");
 }
 
 bool readTarget(Stream &response, int frameWidth, int frameHeight, ServoTarget &target)
@@ -186,6 +321,10 @@ void setup()
     return;
   }
 
+  cameraSettingsServer.on("/", HTTP_GET, serveCameraSettingsPage);
+  cameraSettingsServer.on("/status", HTTP_GET, serveCameraSettingsStatus);
+  cameraSettingsServer.on("/settings", HTTP_POST, applyCameraSetting);
+
   WiFi.mode(WIFI_STA);
   WiFi.begin(kWifiSsid, kWifiPassword);
   lastWifiAttemptMs = millis();
@@ -200,6 +339,10 @@ void loop()
   }
 
   if (WiFi.status() != WL_CONNECTED) {
+    if (cameraSettingsServerStarted) {
+      cameraSettingsServer.stop();
+      cameraSettingsServerStarted = false;
+    }
     if (millis() - lastWifiAttemptMs >= kWifiRetryMs) {
       WiFi.begin(kWifiSsid, kWifiPassword);
       lastWifiAttemptMs = millis();
@@ -208,6 +351,17 @@ void loop()
     delay(kFrameIntervalMs);
     return;
   }
+
+  if (!cameraSettingsServerStarted) {
+    cameraSettingsServer.begin();
+    cameraSettingsServerStarted = true;
+    Serial.print("Wi-Fi connected; IP address: ");
+    Serial.println(WiFi.localIP());
+    Serial.print("Camera settings: http://");
+    Serial.print(WiFi.localIP());
+    Serial.println("/");
+  }
+  cameraSettingsServer.handleClient();
 
   camera_fb_t *frame = esp_camera_fb_get();
   if (frame == nullptr) {
@@ -223,5 +377,6 @@ void loop()
     ledcAnalogWrite(2, target.pan);
     ledcAnalogWrite(4, target.tilt);
   }
+  cameraSettingsServer.handleClient();
   delay(kFrameIntervalMs);
 }
