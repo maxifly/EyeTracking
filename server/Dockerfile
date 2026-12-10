@@ -20,9 +20,10 @@ WORKDIR /app
 
 COPY --from=builder /app/eyetracking ./eyetracking
 COPY src/internal/pkg/rest/ui ./src/internal/pkg/rest/ui
-COPY examples/options.yml /data/options.yml
+RUN mkdir -p /config /log
 
-ENV EYETRACKING_CONFIG=/data/options.yml
+ENV EYETRACKING_CONFIG=/config/options.yml \
+    EYETRACKING_LOG_FILE=/log/eyetracking.log
 
 EXPOSE 8100
 

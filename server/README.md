@@ -8,11 +8,29 @@ The server includes configuration loading, logging, in-memory metrics, an HTTP h
 
 ## Configuration
 
-The server reads YAML configuration from `/data/options.yml`. Override the path with `EYETRACKING_CONFIG`.
+The server reads YAML configuration from the path in `EYETRACKING_CONFIG` (default `/data/options.yml` for a standalone run). In Docker Compose it reads `/config/options.yml` from a host-mounted configuration directory.
 
 An example is provided in `examples/options.yml`. The `auth.enabled` setting is required: authorization is explicitly disabled in that local-development example. Production configuration must enable authorization and provide at least one API key.
 
-Do not add real API keys to the tracked example. Store a local configuration under `server/config` (ignored by Git) and point Compose to it with `EYETRACKING_CONFIG_FILE`. Local `.env` files and downloaded `.onnx` models are ignored as well.
+Do not add real API keys to the tracked example. Store local configuration under `server/config` for GoLand or in a separate host directory for Docker. Local `.env` files and downloaded `.onnx` models are ignored by Git.
+
+## Docker directory layout
+
+Like ImageServer, Compose expects one host data root. Set `EYETRACKING_DATA_ROOT` in a local `server/.env` file or in your shell to an **absolute path** on the Docker host. Under that root, prepare two directories:
+
+```text
+<EYETRACKING_DATA_ROOT>/
+├── config/
+│   └── options.yml
+└── log/
+    └── eyetracking.log   # created by the server
+```
+
+Compose mounts `config/` read-only at `/config` and `log/` read-write at `/log`. The server writes each structured log entry both to stdout (`docker logs`) and to `/log/eyetracking.log`; without `EYETRACKING_LOG_FILE`, as in GoLand, it logs only to stdout. As in ImageServer, the file rotates automatically at 100 MB, keeps up to three backups for up to 28 days, and compresses old backups. Host `logrotate` is not needed for this file. Docker's own stdout log is separate and follows the Docker daemon's logging configuration. The container runs as root in this preliminary setup, so protect the host configuration directory and its API keys accordingly.
+
+Copy `examples/options.yml` to the host `config/options.yml`, set `auth.enabled` and API keys as needed, and keep `detection.model_path` at `/models/face_detection_yunet_2023mar.onnx` for the container. `server/models` is mounted read-only at `/models`; the model is downloaded separately. Do not copy the host configuration or log into the Git repository or image. The configuration and log directories must exist before starting Compose; an empty or missing `options.yml` will prevent startup.
+
+The current Dockerfile is a deployment-layout scaffold, **not yet a buildable GoCV/OpenCV image**: it does not install OpenCV 4.13.0 development/runtime libraries or pass the `gocv_specific_modules,gocv_objdetect` build tags. Preparing that native build for AMD64 and ARM64 is the next Docker subtask. No container build or run is implied by these directory changes.
 
 ## Endpoints
 

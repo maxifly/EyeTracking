@@ -8,10 +8,12 @@ services:
     ports:
       - "8100:8100"
     volumes:
-      - ${EYETRACKING_CONFIG_FILE:-./examples/options.yml}:/data/options.yml:ro
+      - ${EYETRACKING_DATA_ROOT:?Set EYETRACKING_DATA_ROOT}/config:/config:ro
+      - ${EYETRACKING_DATA_ROOT:?Set EYETRACKING_DATA_ROOT}/log:/log
       - ./models:/models:ro
     restart: unless-stopped
     stop_grace_period: 30s
     environment:
       TZ: Europe/Moscow
-      EYETRACKING_CONFIG: /data/options.yml
+      EYETRACKING_CONFIG: /config/options.yml
+      EYETRACKING_LOG_FILE: /log/eyetracking.log
