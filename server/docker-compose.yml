@@ -9,10 +9,11 @@ services:
     container_name: eyetracking_server
     ports:
       - "8100:8100"
+    # Replace /srv/eyetracking with the absolute data directory on the Pi.
     volumes:
-      - ${EYETRACKING_DATA_ROOT:?Set EYETRACKING_DATA_ROOT}/config:/config:ro
-      - ${EYETRACKING_DATA_ROOT:?Set EYETRACKING_DATA_ROOT}/log:/log
-      - ./models:/models:ro
+      - /srv/eyetracking/config:/config:ro
+      - /srv/eyetracking/log:/log
+      - /srv/eyetracking/models:/models:ro
     restart: unless-stopped
     stop_grace_period: 30s
     environment:

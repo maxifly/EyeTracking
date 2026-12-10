@@ -16,25 +16,27 @@ Do not add real API keys to the tracked example. Store local configuration under
 
 ## Docker directory layout
 
-Like ImageServer, Compose expects one host data root. Set `EYETRACKING_DATA_ROOT` in a local `server/.env` file or in your shell to an **absolute path** on the Docker host. Under that root, prepare two directories:
+Like ImageServer, Compose expects one host data root. The paths in `docker-compose.yml` use `/srv/eyetracking` as an example; **replace this prefix in all three volume mappings with your actual absolute path on the Raspberry Pi before deployment**. No data-root environment variable is needed. Under that root, prepare three directories:
 
 ```text
-<EYETRACKING_DATA_ROOT>/
+/srv/eyetracking/
 ├── config/
 │   └── options.yml
-└── log/
-    └── eyetracking.log   # created by the server
+├── log/
+│   └── eyetracking.log   # created by the server
+└── models/
+    └── face_detection_yunet_2023mar.onnx
 ```
 
-Compose mounts `config/` read-only at `/config` and `log/` read-write at `/log`. The server writes each structured log entry both to stdout (`docker logs`) and to `/log/eyetracking.log`; without `EYETRACKING_LOG_FILE`, as in GoLand, it logs only to stdout. As in ImageServer, the file rotates automatically at 100 MB, keeps up to three backups for up to 28 days, and compresses old backups. Host `logrotate` is not needed for this file. Docker's own stdout log is separate and follows the Docker daemon's logging configuration. The container runs as root in this preliminary setup, so protect the host configuration directory and its API keys accordingly.
+Compose mounts `config/` read-only at `/config`, `models/` read-only at `/models`, and `log/` read-write at `/log`. The server writes each structured log entry both to stdout (`docker logs`) and to `/log/eyetracking.log`; without `EYETRACKING_LOG_FILE`, as in GoLand, it logs only to stdout. As in ImageServer, the file rotates automatically at 100 MB, keeps up to three backups for up to 28 days, and compresses old backups. Host `logrotate` is not needed for this file. Docker's own stdout log is separate and follows the Docker daemon's logging configuration. The container runs as root in this preliminary setup, so protect the host configuration directory and its API keys accordingly.
 
-Copy `examples/options.yml` to the host `config/options.yml`, set `auth.enabled` and API keys as needed, and keep `detection.model_path` at `/models/face_detection_yunet_2023mar.onnx` for the container. `server/models` is mounted read-only at `/models`; the model is downloaded separately. Do not copy the host configuration or log into the Git repository or image. The configuration and log directories must exist before starting Compose; an empty or missing `options.yml` will prevent startup.
+Copy `examples/options.yml` to the host `config/options.yml`, set `auth.enabled` and API keys as needed, and keep `detection.model_path` at `/models/face_detection_yunet_2023mar.onnx` for the container. Place the separately obtained model in the host `models/` directory and verify its SHA-256 against `models/README.md`. Do not copy the host configuration, model or log into the Git repository or image. All three directories must exist before starting Compose; an empty or missing `options.yml` or model will prevent startup.
 
 ## Native Docker build on Raspberry Pi
 
 The Dockerfile now has separate OpenCV, Go and runtime stages. It compiles OpenCV 4.13.0 from a SHA-256-checked source archive and builds the Go binary with `CGO_ENABLED=1` and `gocv_specific_modules,gocv_objdetect`. The OpenCV stage defaults to one compiler job (`OPENCV_BUILD_JOBS=1`) to limit memory use on the 4 GB Raspberry Pi. `.dockerignore` keeps local OpenCV artifacts, models, configuration and logs out of the build context.
 
-Build on the Raspberry Pi itself (Debian 12, `arm64`) from `server/`; do not specify an AMD64 platform. Docker will then use native ARM64 base images, without emulation. Prepare `EYETRACKING_DATA_ROOT/config/options.yml` and the model in `server/models` on that host before starting the container. `detection.model_path` in the container configuration must point to `/models/face_detection_yunet_2023mar.onnx`, not to a path from the development VM.
+Build on the Raspberry Pi itself (Debian 12, `arm64`) from `server/`; do not specify an AMD64 platform. Docker will then use native ARM64 base images, without emulation. Prepare `/srv/eyetracking/config/options.yml` and `/srv/eyetracking/models/face_detection_yunet_2023mar.onnx` on that host, or the corresponding paths after you replace the example prefix in Compose. `detection.model_path` in the container configuration must point to `/models/face_detection_yunet_2023mar.onnx`, not to a path from the development VM.
 
 The Dockerfile has **not been built or run yet**. Its runtime library list and the archive checksum must be confirmed by the first user-authorized build on the Pi; if the build reports missing libraries or a checksum mismatch, record the exact error before changing versions or disabling verification. OpenCV compilation can require substantial time and temporary disk space. Base-image tags are versioned but not pinned by digest yet, so the final release remains to be hardened after the first successful build.
 
@@ -66,7 +68,7 @@ The endpoint accepts JPEGs up to `detection.maximum_jpeg_bytes` and `detection.m
 
 ## Model
 
-The YuNet model is not downloaded automatically. See `models/README.md` for the expected filename, source, and SHA-256 checksum.
+The YuNet model is not downloaded automatically. See `models/README.md` for the expected filename, source, and SHA-256 checksum. The repository's `server/models/` directory is for local IDE runs; Docker Compose uses `/srv/eyetracking/models/` on the Raspberry Pi (or your replacement absolute path) instead.
 
 The example configuration uses `/models/face_detection_yunet_2023mar.onnx`, which is the path inside the planned container. For a local IDE run, copy the example to an ignored local configuration file and set `detection.model_path` to the absolute path of the model under `server/models`.
 
