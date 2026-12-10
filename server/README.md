@@ -30,7 +30,13 @@ Compose mounts `config/` read-only at `/config` and `log/` read-write at `/log`.
 
 Copy `examples/options.yml` to the host `config/options.yml`, set `auth.enabled` and API keys as needed, and keep `detection.model_path` at `/models/face_detection_yunet_2023mar.onnx` for the container. `server/models` is mounted read-only at `/models`; the model is downloaded separately. Do not copy the host configuration or log into the Git repository or image. The configuration and log directories must exist before starting Compose; an empty or missing `options.yml` will prevent startup.
 
-The current Dockerfile is a deployment-layout scaffold, **not yet a buildable GoCV/OpenCV image**: it does not install OpenCV 4.13.0 development/runtime libraries or pass the `gocv_specific_modules,gocv_objdetect` build tags. Preparing that native build for AMD64 and ARM64 is the next Docker subtask. No container build or run is implied by these directory changes.
+## Native Docker build on Raspberry Pi
+
+The Dockerfile now has separate OpenCV, Go and runtime stages. It compiles OpenCV 4.13.0 from a SHA-256-checked source archive and builds the Go binary with `CGO_ENABLED=1` and `gocv_specific_modules,gocv_objdetect`. The OpenCV stage defaults to one compiler job (`OPENCV_BUILD_JOBS=1`) to limit memory use on the 4 GB Raspberry Pi. `.dockerignore` keeps local OpenCV artifacts, models, configuration and logs out of the build context.
+
+Build on the Raspberry Pi itself (Debian 12, `arm64`) from `server/`; do not specify an AMD64 platform. Docker will then use native ARM64 base images, without emulation. Prepare `EYETRACKING_DATA_ROOT/config/options.yml` and the model in `server/models` on that host before starting the container. `detection.model_path` in the container configuration must point to `/models/face_detection_yunet_2023mar.onnx`, not to a path from the development VM.
+
+The Dockerfile has **not been built or run yet**. Its runtime library list and the archive checksum must be confirmed by the first user-authorized build on the Pi; if the build reports missing libraries or a checksum mismatch, record the exact error before changing versions or disabling verification. OpenCV compilation can require substantial time and temporary disk space. Base-image tags are versioned but not pinned by digest yet, so the final release remains to be hardened after the first successful build.
 
 ## Endpoints
 

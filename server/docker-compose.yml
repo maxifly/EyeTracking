@@ -4,6 +4,8 @@ services:
       context: .
       args:
         GO_VERSION: "1.21.3"
+        OPENCV_VERSION: "4.13.0"
+        OPENCV_BUILD_JOBS: "${OPENCV_BUILD_JOBS:-1}"
     container_name: eyetracking_server
     ports:
       - "8100:8100"

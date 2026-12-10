@@ -1,0 +1,8 @@
+/.native/
+/config/
+/models/
+/.env
+/.env.*
+**/.idea/
+**/*.log
+**/*.onnx
